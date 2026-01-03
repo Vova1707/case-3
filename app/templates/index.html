@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Главная страница</h1>
+<p>Добро пожаловать в систему анализа поступления!</p>
+
+<div class="sync-panel" style="border: 1px solid #ccc; padding: 20px; margin: 20px 0; border-radius: 8px;">
+    <h3>Управление данными (Испытание №1)</h3>
+    <p>Всего абитуриентов в БД: <strong>{{ applicants_count }}</strong></p>
+    
+    <div class="sync-buttons">
+        <button onclick="syncDay('01.08')">Загрузить 01.08</button>
+        <button onclick="syncDay('02.08')">Загрузить 02.08</button>
+        <button onclick="syncDay('03.08')">Загрузить 03.08</button>
+        <button onclick="syncDay('04.08')">Загрузить 04.08</button>
+    </div>
+    <div id="sync-status" style="margin-top: 10px;"></div>
+</div>
+
+<script>
+async function syncDay(day) {
+    const statusDiv = document.getElementById('sync-status');
+    statusDiv.innerHTML = `Синхронизация ${day}...`;
+    try {
+        const response = await fetch(`/sync/${day}`, { method: 'POST' });
+        const data = await response.json();
+        if (data.status === 'success') {
+            statusDiv.innerHTML = `<span style="color: green;">Успешно! День: ${data.day}, Время: ${data.duration.toFixed(2)} сек.</span>`;
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            statusDiv.innerHTML = `<span style="color: red;">Ошибка: ${data.detail || 'Неизвестная ошибка'}</span>`;
+        }
+    } catch (e) {
+        statusDiv.innerHTML = `<span style="color: red;">Ошибка сети: ${e.message}</span>`;
+    }
+}
+</script>
+
+{% if not user %}
+    <p><a href="/register">Зарегистрируйтесь</a></p>
+{% else %}
+<span>Привет, {{ user.username }}!</span>
+{% endif %}
+{% endblock %}

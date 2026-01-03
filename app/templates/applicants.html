@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Список абитуриентов</h1>
+
+<div class="filters">
+    <a href="/applicants" class="{% if not program %}active{% endif %}">Все</a>
+    <a href="/applicants?program=PM" class="{% if program == 'PM' %}active{% endif %}">ПМ</a>
+    <a href="/applicants?program=IVT" class="{% if program == 'IVT' %}active{% endif %}">ИВТ</a>
+    <a href="/applicants?program=ITSS" class="{% if program == 'ITSS' %}active{% endif %}">ИТСС</a>
+    <a href="/applicants?program=IB" class="{% if program == 'IB' %}active{% endif %}">ИБ</a>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Согласие</th>
+            <th>Программы (Приоритет)</th>
+            <th>Физ/ИКТ</th>
+            <th>Русский</th>
+            <th>Математ</th>
+            <th>ИД</th>
+            <th>Сумма</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for applicant in applicants %}
+        <tr>
+            <td>{{ applicant.id }}</td>
+            <td>{{ "Да" if applicant.consent else "Нет" }}</td>
+            <td>
+                {% for app in applicant.applications %}
+                    {{ app.program }} ({{ app.priority }}){% if not loop.last %}, {% endif %}
+                {% endfor %}
+            </td>
+            <td>{{ applicant.physics }}</td>
+            <td>{{ applicant.russian }}</td>
+            <td>{{ applicant.math }}</td>
+            <td>{{ applicant.achievement }}</td>
+            <td>{{ applicant.total }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<style>
+    .filters { margin-bottom: 20px; }
+    .filters a { margin-right: 10px; padding: 5px 10px; border: 1px solid #ccc; text-decoration: none; border-radius: 4px; }
+    .filters a.active { background-color: #007bff; color: white; border-color: #007bff; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background-color: #f2f2f2; }
+    tr:nth-child(even) { background-color: #f9f9f9; }
+</style>
+{% endblock %}
