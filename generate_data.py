@@ -98,21 +98,25 @@ def main():
         if day_idx > 0:
             # Removals
             ids = list(current_applicants.keys())
-            remove_count = int(len(ids) * random.uniform(0.05, 0.10))
+            original_count = len(ids)
+            remove_count = int(original_count * random.uniform(0.05, 0.10))
             for i in range(remove_count):
                 del current_applicants[ids[i]]
-            
+
             # Updates (all remaining get updated)
             for id_val in current_applicants:
                 current_applicants[id_val]["Physics"] = random.randint(60, 100)
                 current_applicants[id_val]["Russian"] = random.randint(60, 100)
                 current_applicants[id_val]["Math"] = random.randint(60, 100)
                 current_applicants[id_val]["Achievement"] = random.randint(0, 10)
-                current_applicants[id_val]["Total"] = (current_applicants[id_val]["Physics"] + 
-                                                      current_applicants[id_val]["Russian"] + 
-                                                      current_applicants[id_val]["Math"] + 
+                current_applicants[id_val]["Total"] = (current_applicants[id_val]["Physics"] +
+                                                      current_applicants[id_val]["Russian"] +
+                                                      current_applicants[id_val]["Math"] +
                                                       current_applicants[id_val]["Achievement"])
                 current_applicants[id_val]["Consent"] = random.choice([True, False])
+
+            # Guaranteed new additions: >10% of original count
+            min_new_count = int(original_count * 0.11)  # Гарантируем >10%
 
         # Current counts in memory
         current_groups = {} # programs_tuple -> [ids]
@@ -148,7 +152,21 @@ def main():
                     id_counter += 1
         
         current_applicants.update(new_applicants)
-        
+
+        # Ensure we have at least min_new_count new applicants (requirement 2.10)
+        if day_idx > 0:
+            actual_new_count = len(new_applicants)
+            if actual_new_count < min_new_count:
+                additional_needed = min_new_count - actual_new_count
+                # Add random applicants from different program combinations
+                prog_combinations = list(target_counts.keys())
+                for _ in range(additional_needed):
+                    while id_counter in current_applicants:
+                        id_counter += 1
+                    prog_tuple = random.choice(prog_combinations)
+                    current_applicants[id_counter] = generate_applicant_data(id_counter, prog_tuple)
+                    id_counter += 1
+
         # Final check for point 11 on 04.08
         if day == "04.08":
             for prog in PROGRAMS:

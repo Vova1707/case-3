@@ -11,6 +11,7 @@ from alembic import context
 # Импортируем конфигурацию и метаданные
 from app.core.config import settings
 from app.db.base import Base  # ← ваш Base, где объявлены модели
+from app.db.models import User, Applicant, Application, PassingScoreHistory  # Импортируем модели
 
 
 config = context.config

@@ -32,10 +32,10 @@ def register_page(request: Request):
 @router.post("/register", response_class=HTMLResponse)
 async def register(
     request: Request,
+    background_tasks: BackgroundTasks,
     username: str = Form(...),
     email: str = Form(...),
     password: str = Form(...),
-    background_tasks: BackgroundTasks = None,
     db: Session = Depends(get_db)
 ):
 
@@ -47,6 +47,10 @@ async def register(
     db.add(user)
     db.commit()
     db.refresh(user)
+
+    # Отправляем письмо с подтверждением
+    token = generate_verification_token(email)
+    background_tasks.add_task(send_verification_email, email, token)
 
     active_sessions.add(user.id)
     response = RedirectResponse(url="/profile", status_code=303)

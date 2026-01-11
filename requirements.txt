@@ -13,3 +13,4 @@ sqladmin
 pydantic-settings
 email-validator
 aiosmtplib
+reportlab

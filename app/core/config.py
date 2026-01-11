@@ -1,10 +1,10 @@
 from pydantic_settings import BaseSettings
-from pydantic import PostgresDsn, EmailStr, SecretStr
+from pydantic import EmailStr, SecretStr
 from typing import Optional
 
 class Settings(BaseSettings):
     # База данных
-    DATABASE_URL: PostgresDsn
+    DATABASE_URL: str  # Changed from PostgresDsn to str to support SQLite
     SECRET_KEY: str = "your-default-secret-key"
 
     # SMTP

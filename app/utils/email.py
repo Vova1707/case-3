@@ -4,13 +4,23 @@ from email.mime.multipart import MIMEMultipart
 from app.core.config import settings
 
 async def send_verification_email(email_to: str, token: str):
+    link = f"http://{settings.SERVER_HOST}:{settings.SERVER_PORT}/verify-email?token={token}"
+
+    # Для разработки - выводим ссылку в консоль
+    print("\n" + "="*80)
+    print(f"📧 EMAIL VERIFICATION для {email_to}")
+    print(f"🔗 Ссылка для подтверждения:")
+    print(f"   {link}")
+    print("="*80 + "\n")
+
+    # Раскомментируйте код ниже, когда настроите реальный SMTP
+    """
     message = MIMEMultipart("alternative")
     message["Subject"] = "Подтвердите регистрацию"
     message["From"] = settings.SMTP_USER
     message["To"] = email_to
 
-    link = f"http://localhost:8000/verify-email?token={token}"
-    html = f"""
+    html = f'''
     <html>
       <body>
         <p>Здравствуйте!</p>
@@ -18,7 +28,7 @@ async def send_verification_email(email_to: str, token: str):
         <a href="{link}" style="display:inline-block; padding:10px 20px; background:#007bff; color:white; text-decoration:none; border-radius:4px;">Подтвердить</a>
       </body>
     </html>
-    """
+    '''
     message.attach(MIMEText(html, "html", "utf-8"))
 
     smtp_password = settings.SMTP_PASSWORD.get_secret_value()
@@ -31,16 +41,27 @@ async def send_verification_email(email_to: str, token: str):
         password=smtp_password,
         use_tls=True,
     )
+    """
 
 
 async def send_reset_password_email(email_to: str, token: str):
+    link = f"http://{settings.SERVER_HOST}:{settings.SERVER_PORT}/reset-password?token={token}"
+
+    # Для разработки - выводим ссылку в консоль
+    print("\n" + "="*80)
+    print(f"🔑 PASSWORD RESET для {email_to}")
+    print(f"🔗 Ссылка для сброса пароля:")
+    print(f"   {link}")
+    print("="*80 + "\n")
+
+    # Раскомментируйте код ниже, когда настроите реальный SMTP
+    """
     message = MIMEMultipart("alternative")
     message["Subject"] = "Сброс пароля"
     message["From"] = settings.SMTP_USER
     message["To"] = email_to
 
-    link = f"http://{str(settings.SERVER_HOST)}:{int(settings.SERVER_PORT)}/reset-password?token={token}"
-    html = f"""
+    html = f'''
     <html>
       <body>
         <p>Вы запросили сброс пароля.</p>
@@ -50,7 +71,7 @@ async def send_reset_password_email(email_to: str, token: str):
         <p>Если вы не запрашивали сброс — просто проигнорируйте это письмо.</p>
       </body>
     </html>
-    """
+    '''
     message.attach(MIMEText(html, "html", "utf-8"))
 
     smtp_password = settings.SMTP_PASSWORD.get_secret_value()
@@ -62,3 +83,4 @@ async def send_reset_password_email(email_to: str, token: str):
         password=smtp_password,
         use_tls=True,
     )
+    """
