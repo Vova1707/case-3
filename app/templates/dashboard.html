@@ -361,7 +361,7 @@
                 html += '<tbody>';
                 data.admitted.forEach(applicant => {
                     html += `<tr>
-                        <td>${applicant.applicant_id}</td>
+                        <td>${applicant.id}</td>
                         <td>${applicant.physics}</td>
                         <td>${applicant.russian}</td>
                         <td>${applicant.math}</td>
@@ -384,7 +384,6 @@
         document.getElementById('admitted-modal').style.display = 'none';
     }
 
-    // Закрытие модального окна при клике вне его
     window.onclick = function(event) {
         const admittedModal = document.getElementById('admitted-modal');
         const historyModal = document.getElementById('history-modal');
@@ -410,8 +409,7 @@
             let html = '<h3>История проходных баллов</h3>';
 
             if (data.history && data.history.length > 0) {
-                // Группируем по программам
-                const programs = ['PM', 'IVT', 'ITSS', 'IB'];
+                    const programs = ['PM', 'IVT', 'ITSS', 'IB'];
 
                 programs.forEach(program => {
                     const programHistory = data.history.filter(h => h.program === program);
@@ -449,7 +447,6 @@
     }
 
     {% if history %}
-    // Подготовка данных для графика
     const historyData = {{ history|tojson }};
     const programs = ['PM', 'IVT', 'ITSS', 'IB'];
     const days = Object.keys(historyData).sort();

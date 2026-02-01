@@ -82,9 +82,4 @@ async function getDatabaseInfo() {
 }
 </script>
 
-{% if not user %}
-    <p><a href="/register">Зарегистрируйтесь</a></p>
-{% else %}
-<span>Привет, {{ user.username }}!</span>
-{% endif %}
 {% endblock %}

@@ -1,19 +1,17 @@
 from fastapi import FastAPI
-
 from fastapi.staticfiles import StaticFiles
 
-from app.api.v1.endpoints import auth, pages
+from app.api.v1.endpoints import pages
 
 from app.db.base import Base
 from app.db.session import engine
 
 from sqladmin import Admin
-from app.admin.views import UserAdmin
-from app.admin.auth import authentication_backend
+from app.admin.views import ApplicantAdmin, ApplicationAdmin
 from app.core.config import settings
 
 
-app = FastAPI(title="FastAPI Template")
+app = FastAPI(title="Система анализа поступления")
 app.mount("/static", StaticFiles(directory="app/templates/static"), name="static")
 Base.metadata.create_all(bind=engine)
 
@@ -29,12 +27,11 @@ logging.basicConfig(
 admin = Admin(
     app,
     engine,
-    authentication_backend=authentication_backend,
     title="Админка"
 )
-admin.add_view(UserAdmin)
+admin.add_view(ApplicantAdmin)
+admin.add_view(ApplicationAdmin)
 
-app.include_router(auth.router)
 app.include_router(pages.router)
 
 if __name__ == "__main__":
