@@ -11,3 +11,6 @@ env/
 *.swp
 *.swo
 .DS_Store
+*.db
+reports/
+.claude/

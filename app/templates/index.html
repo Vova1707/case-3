@@ -13,8 +13,11 @@
         <button onclick="syncDay('02.08')">Загрузить 02.08</button>
         <button onclick="syncDay('03.08')">Загрузить 03.08</button>
         <button onclick="syncDay('04.08')">Загрузить 04.08</button>
+        <button onclick="clearDatabase()" style="background-color: #dc3545; color: white;">Очистить БД</button>
+        <button onclick="getDatabaseInfo()" style="background-color: #17a2b8; color: white;">Информация о БД</button>
     </div>
     <div id="sync-status" style="margin-top: 10px;"></div>
+    <div id="db-info" style="margin-top: 15px; padding: 10px; background-color: #f8f9fa; border-radius: 4px; display: none;"></div>
 </div>
 
 <script>
@@ -34,11 +37,49 @@ async function syncDay(day) {
         statusDiv.innerHTML = `<span style="color: red;">Ошибка сети: ${e.message}</span>`;
     }
 }
+
+async function clearDatabase() {
+    if (!confirm('Вы уверены, что хотите очистить всю базу данных? Это действие необратимо!')) {
+        return;
+    }
+    const statusDiv = document.getElementById('sync-status');
+    statusDiv.innerHTML = 'Очистка базы данных...';
+    try {
+        const response = await fetch('/clear-database', { method: 'POST' });
+        const data = await response.json();
+        if (data.status === 'success') {
+            statusDiv.innerHTML = `<span style="color: green;">${data.message}</span>`;
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            statusDiv.innerHTML = `<span style="color: red;">Ошибка: ${data.message}</span>`;
+        }
+    } catch (e) {
+        statusDiv.innerHTML = `<span style="color: red;">Ошибка сети: ${e.message}</span>`;
+    }
+}
+
+async function getDatabaseInfo() {
+    const dbInfoDiv = document.getElementById('db-info');
+    dbInfoDiv.innerHTML = 'Загрузка информации о БД...';
+    dbInfoDiv.style.display = 'block';
+    try {
+        const response = await fetch('/database-info');
+        const data = await response.json();
+
+        let html = '<h4>Информация о базе данных</h4>';
+        html += `<p><strong>Количество таблиц:</strong> ${data.table_count}</p>`;
+        html += '<p><strong>Таблицы:</strong> ' + data.tables.join(', ') + '</p>';
+        html += '<h5>Количество записей:</h5><ul>';
+        for (const [table, count] of Object.entries(data.record_counts)) {
+            html += `<li><strong>${table}:</strong> ${count}</li>`;
+        }
+        html += '</ul>';
+
+        dbInfoDiv.innerHTML = html;
+    } catch (e) {
+        dbInfoDiv.innerHTML = `<span style="color: red;">Ошибка при получении информации: ${e.message}</span>`;
+    }
+}
 </script>
 
-{% if not user %}
-    <p><a href="/register">Зарегистрируйтесь</a></p>
-{% else %}
-<span>Привет, {{ user.username }}!</span>
-{% endif %}
 {% endblock %}

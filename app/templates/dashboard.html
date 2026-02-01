@@ -1,0 +1,509 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Дашборд проходных баллов</h1>
+
+<div class="dashboard-controls">
+    <button onclick="saveHistory()" class="btn btn-primary">Сохранить текущие данные в историю</button>
+    <button onclick="showHistoryTable()" class="btn btn-info">Показать историю (таблица)</button>
+    <a href="/generate-report" class="btn btn-success">Скачать PDF отчет</a>
+</div>
+
+<div class="stats-grid">
+    {% for program, data in results.items() %}
+    <div class="stat-card">
+        <h3>{{ program }}</h3>
+        <div class="stat-content">
+            <p><strong>Проходной балл:</strong>
+                {% if data.passing_score == "НЕДОБОР" %}
+                    <span class="badge badge-warning">{{ data.passing_score }}</span>
+                {% else %}
+                    <span class="badge badge-success">{{ data.passing_score }}</span>
+                {% endif %}
+            </p>
+            <p><strong>Зачислено:</strong> {{ data.admitted_count }} из {{ data.seats }}</p>
+            <div class="progress">
+                <div class="progress-bar" style="width: {{ (data.admitted_count / data.seats * 100)|round }}%">
+                    {{ (data.admitted_count / data.seats * 100)|round }}%
+                </div>
+            </div>
+            <button onclick="showAdmitted('{{ program }}')" class="btn btn-small" style="margin-top: 10px; width: 100%;">Список зачисленных</button>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div id="admitted-modal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <span class="close" onclick="closeAdmittedModal()">&times;</span>
+        <div id="admitted-content"></div>
+    </div>
+</div>
+
+<div id="history-modal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <span class="close" onclick="closeHistoryModal()">&times;</span>
+        <div id="history-content"></div>
+    </div>
+</div>
+
+<h2>Статистика по приоритетам</h2>
+<div class="stats-table-container">
+    <table class="stats-table">
+        <thead>
+            <tr>
+                <th>Программа</th>
+                <th>Всего заявлений</th>
+                <th>Приоритет 1</th>
+                <th>Приоритет 2</th>
+                <th>Приоритет 3</th>
+                <th>Приоритет 4</th>
+                <th>Зачислено (П1)</th>
+                <th>Зачислено (П2)</th>
+                <th>Зачислено (П3)</th>
+                <th>Зачислено (П4)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for program, stat in stats.items() %}
+            <tr>
+                <td><strong>{{ program }}</strong></td>
+                <td>{{ stat.total_applications }}</td>
+                <td>{{ stat.priority_1 }}</td>
+                <td>{{ stat.priority_2 }}</td>
+                <td>{{ stat.priority_3 }}</td>
+                <td>{{ stat.priority_4 }}</td>
+                <td class="admitted">{{ stat.admitted_priority_1 }}</td>
+                <td class="admitted">{{ stat.admitted_priority_2 }}</td>
+                <td class="admitted">{{ stat.admitted_priority_3 }}</td>
+                <td class="admitted">{{ stat.admitted_priority_4 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h2>История проходных баллов</h2>
+{% if history %}
+<div class="history-section">
+    <canvas id="historyChart" width="800" height="400"></canvas>
+</div>
+{% else %}
+<p>История пока не сохранена. Нажмите кнопку выше для сохранения текущих данных.</p>
+{% endif %}
+
+<style>
+    .dashboard-controls {
+        margin: 20px 0;
+        display: flex;
+        gap: 10px;
+    }
+
+    .btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+        font-size: 14px;
+    }
+
+    .btn-primary {
+        background-color: #007bff;
+        color: white;
+    }
+
+    .btn-primary:hover {
+        background-color: #0056b3;
+    }
+
+    .btn-success {
+        background-color: #28a745;
+        color: white;
+    }
+
+    .btn-success:hover {
+        background-color: #218838;
+    }
+
+    .btn-info {
+        background-color: #17a2b8;
+        color: white;
+    }
+
+    .btn-info:hover {
+        background-color: #138496;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin: 20px 0;
+    }
+
+    .stat-card {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 20px;
+        background-color: #f8f9fa;
+    }
+
+    .stat-card h3 {
+        margin-top: 0;
+        color: #007bff;
+    }
+
+    .stat-content p {
+        margin: 10px 0;
+    }
+
+    .badge {
+        padding: 5px 10px;
+        border-radius: 4px;
+        font-size: 16px;
+        font-weight: bold;
+    }
+
+    .badge-success {
+        background-color: #28a745;
+        color: white;
+    }
+
+    .badge-warning {
+        background-color: #ffc107;
+        color: #333;
+    }
+
+    .progress {
+        height: 25px;
+        background-color: #e9ecef;
+        border-radius: 4px;
+        overflow: hidden;
+        margin-top: 10px;
+    }
+
+    .progress-bar {
+        height: 100%;
+        background-color: #007bff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        transition: width 0.3s ease;
+    }
+
+    .stats-table-container {
+        overflow-x: auto;
+        margin: 20px 0;
+    }
+
+    .stats-table {
+        width: 100%;
+        border-collapse: collapse;
+        background-color: white;
+    }
+
+    .stats-table th,
+    .stats-table td {
+        border: 1px solid #ddd;
+        padding: 12px;
+        text-align: center;
+    }
+
+    .stats-table th {
+        background-color: #007bff;
+        color: white;
+        font-weight: bold;
+    }
+
+    .stats-table tr:nth-child(even) {
+        background-color: #f9f9f9;
+    }
+
+    .stats-table .admitted {
+        background-color: #d4edda;
+        font-weight: bold;
+    }
+
+    .history-section {
+        margin: 20px 0;
+        padding: 20px;
+        background-color: #f8f9fa;
+        border-radius: 8px;
+    }
+
+    #historyChart {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .btn-small {
+        padding: 8px 12px;
+        font-size: 13px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        background-color: #007bff;
+        color: white;
+    }
+
+    .btn-small:hover {
+        background-color: #0056b3;
+    }
+
+    .modal {
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        background-color: rgba(0,0,0,0.4);
+    }
+
+    .modal-content {
+        background-color: #fefefe;
+        margin: 5% auto;
+        padding: 20px;
+        border: 1px solid #888;
+        border-radius: 8px;
+        width: 80%;
+        max-width: 800px;
+        max-height: 80vh;
+        overflow-y: auto;
+    }
+
+    .close {
+        color: #aaa;
+        float: right;
+        font-size: 28px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    .close:hover,
+    .close:focus {
+        color: #000;
+    }
+
+    .admitted-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+    }
+
+    .admitted-table th,
+    .admitted-table td {
+        border: 1px solid #ddd;
+        padding: 8px;
+        text-align: left;
+    }
+
+    .admitted-table th {
+        background-color: #007bff;
+        color: white;
+    }
+
+    .admitted-table tr:nth-child(even) {
+        background-color: #f2f2f2;
+    }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+<script>
+    function saveHistory() {
+        const day = prompt("Введите день в формате DD.MM (например, 01.08):", "");
+        if (!day) return;
+
+        fetch('/save-history?day=' + encodeURIComponent(day), {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                alert('История успешно сохранена!');
+                location.reload();
+            } else {
+                alert('Ошибка: ' + data.message);
+            }
+        })
+        .catch(error => {
+            alert('Ошибка при сохранении: ' + error);
+        });
+    }
+
+    async function showAdmitted(program) {
+        const modal = document.getElementById('admitted-modal');
+        const content = document.getElementById('admitted-content');
+
+        content.innerHTML = 'Загрузка...';
+        modal.style.display = 'block';
+
+        try {
+            const response = await fetch(`/admitted/${program}`);
+            const data = await response.json();
+
+            if (data.error) {
+                content.innerHTML = `<h3>Ошибка</h3><p>${data.error}</p>`;
+                return;
+            }
+
+            let html = `<h3>Зачисленные на программу ${data.program}</h3>`;
+            html += `<p><strong>Всего зачислено:</strong> ${data.count} из ${data.seats}</p>`;
+
+            if (data.admitted.length > 0) {
+                html += '<table class="admitted-table">';
+                html += '<thead><tr><th>ID</th><th>Физика</th><th>Русский</th><th>Математика</th><th>Достижения</th><th>Сумма баллов</th></tr></thead>';
+                html += '<tbody>';
+                data.admitted.forEach(applicant => {
+                    html += `<tr>
+                        <td>${applicant.id}</td>
+                        <td>${applicant.physics}</td>
+                        <td>${applicant.russian}</td>
+                        <td>${applicant.math}</td>
+                        <td>${applicant.achievement}</td>
+                        <td><strong>${applicant.total}</strong></td>
+                    </tr>`;
+                });
+                html += '</tbody></table>';
+            } else {
+                html += '<p>Нет зачисленных абитуриентов</p>';
+            }
+
+            content.innerHTML = html;
+        } catch (error) {
+            content.innerHTML = `<h3>Ошибка</h3><p>${error.message}</p>`;
+        }
+    }
+
+    function closeAdmittedModal() {
+        document.getElementById('admitted-modal').style.display = 'none';
+    }
+
+    window.onclick = function(event) {
+        const admittedModal = document.getElementById('admitted-modal');
+        const historyModal = document.getElementById('history-modal');
+        if (event.target == admittedModal) {
+            admittedModal.style.display = 'none';
+        }
+        if (event.target == historyModal) {
+            historyModal.style.display = 'none';
+        }
+    }
+
+    async function showHistoryTable() {
+        const modal = document.getElementById('history-modal');
+        const content = document.getElementById('history-content');
+
+        content.innerHTML = 'Загрузка...';
+        modal.style.display = 'block';
+
+        try {
+            const response = await fetch('/history');
+            const data = await response.json();
+
+            let html = '<h3>История проходных баллов</h3>';
+
+            if (data.history && data.history.length > 0) {
+                    const programs = ['PM', 'IVT', 'ITSS', 'IB'];
+
+                programs.forEach(program => {
+                    const programHistory = data.history.filter(h => h.program === program);
+
+                    if (programHistory.length > 0) {
+                        html += `<h4>Программа: ${program}</h4>`;
+                        html += '<table class="admitted-table">';
+                        html += '<thead><tr><th>Дата</th><th>День</th><th>Проходной балл</th><th>Зачислено</th></tr></thead>';
+                        html += '<tbody>';
+
+                        programHistory.forEach(record => {
+                            html += `<tr>
+                                <td>${record.date || 'N/A'}</td>
+                                <td>${record.day || 'N/A'}</td>
+                                <td><strong>${record.passing_score}</strong></td>
+                                <td>${record.admitted_count}</td>
+                            </tr>`;
+                        });
+
+                        html += '</tbody></table>';
+                    }
+                });
+            } else {
+                html += '<p>История пока пуста. Сохраните данные, используя кнопку "Сохранить текущие данные в историю".</p>';
+            }
+
+            content.innerHTML = html;
+        } catch (error) {
+            content.innerHTML = `<h3>Ошибка</h3><p>${error.message}</p>`;
+        }
+    }
+
+    function closeHistoryModal() {
+        document.getElementById('history-modal').style.display = 'none';
+    }
+
+    {% if history %}
+    const historyData = {{ history|tojson }};
+    const programs = ['PM', 'IVT', 'ITSS', 'IB'];
+    const days = Object.keys(historyData).sort();
+
+    const datasets = programs.map((program, index) => {
+        const colors = ['#007bff', '#28a745', '#ffc107', '#dc3545'];
+        return {
+            label: program,
+            data: days.map(day => {
+                const entry = historyData[day].find(e => e.program === program);
+                return entry ? entry.passing_score : null;
+            }),
+            borderColor: colors[index],
+            backgroundColor: colors[index] + '33',
+            tension: 0.4
+        };
+    });
+
+    const ctx = document.getElementById('historyChart').getContext('2d');
+    const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: days,
+            datasets: datasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'Динамика проходных баллов',
+                    font: {
+                        size: 18
+                    }
+                },
+                legend: {
+                    position: 'top',
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    title: {
+                        display: true,
+                        text: 'Проходной балл'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'День'
+                    }
+                }
+            }
+        }
+    });
+    {% endif %}
+</script>
+{% endblock %}
