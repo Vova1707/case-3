@@ -124,9 +124,12 @@ def list_applicants(
     has_prev = page > 1
     has_next = page < total_pages
 
+    programs = sorted(PROGRAM_SEATS.keys())
+
     return templates.TemplateResponse("applicants.html", {
         "request": request,
         "applicants": applicants,
+        "programs": programs,
         "program": program,
         "sort_by": sort_by,
         "order": order,

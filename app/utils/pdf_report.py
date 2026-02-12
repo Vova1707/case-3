@@ -10,28 +10,98 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import io
+import os
 from datetime import datetime
 from typing import Dict, List
 
 
 def register_fonts():
-    try:
-        pdfmetrics.registerFont(TTFont('DejaVuSans', '/System/Library/Fonts/Supplemental/DejaVuSans.ttf'))
-        pdfmetrics.registerFont(TTFont('DejaVuSans-Bold', '/System/Library/Fonts/Supplemental/DejaVuSans-Bold.ttf'))
-        return 'DejaVuSans'
-    except:
-        try:
-            pdfmetrics.registerFont(TTFont('DejaVuSans', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'))
-            pdfmetrics.registerFont(TTFont('DejaVuSans-Bold', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'))
-            return 'DejaVuSans'
-        except:
-            return 'Helvetica'
+    font_paths = [
+        ('/System/Library/Fonts/Supplemental/Arial Unicode.ttf', 'ArialUnicode'),
+        ('/System/Library/Fonts/Supplemental/Arial.ttf', 'Arial'),
+        ('/System/Library/Fonts/Supplemental/Verdana.ttf', 'Verdana'),
+    ]
+    
+    linux_paths = [
+        ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'DejaVuSans'),
+        ('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', 'LiberationSans'),
+    ]
+    
+    all_paths = font_paths + linux_paths
+    selected_name = None
+    
+    for path, name in all_paths:
+        if os.path.exists(path):
+            try:
+                pdfmetrics.registerFont(TTFont(name, path))
+                
+                bold_name = f"{name}-Bold"
+                bold_paths = [
+                    path.replace('.ttf', ' Bold.ttf'),
+                    path.replace('.ttf', 'Bold.ttf'),
+                    path.replace('Regular.ttf', 'Bold.ttf'),
+                    path.replace('Unicode.ttf', ' Bold.ttf'),
+                ]
+                
+                bold_path_found = None
+                for bp in bold_paths:
+                    if os.path.exists(bp):
+                        bold_path_found = bp
+                        break
+                
+                if bold_path_found:
+                    pdfmetrics.registerFont(TTFont(bold_name, bold_path_found))
+                else:
+                    pdfmetrics.registerFont(TTFont(bold_name, path))
+                
+                from reportlab.pdfbase.pdfmetrics import registerFontFamily
+                registerFontFamily(name, normal=name, bold=bold_name, italic=name, boldItalic=bold_name)
+                
+                selected_name = name
+                
+                try:
+                    from matplotlib import font_manager
+                    import matplotlib.pyplot as plt
+                    font_manager.fontManager.addfont(path)
+                    if bold_path_found:
+                        font_manager.fontManager.addfont(bold_path_found)
+                    
+                    prop = font_manager.FontProperties(fname=path)
+                    real_family_name = prop.get_name()
+                    
+                    plt.rcParams['font.family'] = real_family_name
+                    plt.rcParams['font.sans-serif'] = [real_family_name, 'Arial', 'DejaVu Sans', 'sans-serif']
+                    plt.rcParams['axes.unicode_minus'] = False
+                except Exception:
+                    pass
+                
+                break
+            except Exception:
+                continue
+    
+    if not selected_name:
+        return 'Helvetica'
+    
+    return selected_name
 
 
-def create_chart(history_by_day: Dict[str, List[Dict]]) -> io.BytesIO:
+def setup_matplotlib_fonts(font_name='sans-serif'):
+    if plt.rcParams['font.sans-serif'] and plt.rcParams['font.sans-serif'][0] == font_name:
+        return
+        
+    plt.rcParams['font.family'] = 'sans-serif'
+    if font_name and font_name != 'Helvetica' and font_name != 'sans-serif':
+        plt.rcParams['font.sans-serif'] = [font_name, 'Arial', 'Verdana', 'DejaVu Sans', 'sans-serif']
+    else:
+        plt.rcParams['font.sans-serif'] = ['Arial', 'Verdana', 'DejaVu Sans', 'sans-serif']
+    plt.rcParams['axes.unicode_minus'] = False
+
+
+def create_chart(history_by_day: Dict[str, List[Dict]], font_name: str = 'sans-serif') -> io.BytesIO:
+    setup_matplotlib_fonts(font_name)
     programs = ['PM', 'IVT', 'ITSS', 'IB']
     days = sorted(history_by_day.keys())
-
+    
     plt.figure(figsize=(10, 6))
 
     colors_map = {'PM': '#007bff', 'IVT': '#28a745', 'ITSS': '#ffc107', 'IB': '#dc3545'}
@@ -67,7 +137,8 @@ def create_chart(history_by_day: Dict[str, List[Dict]]) -> io.BytesIO:
     return img_buffer
 
 
-def create_bar_chart(stats: Dict[str, Dict]) -> io.BytesIO:
+def create_bar_chart(stats: Dict[str, Dict], font_name: str = 'sans-serif') -> io.BytesIO:
+    setup_matplotlib_fonts(font_name)
     programs = list(stats.keys())
     priority_1 = [stats[p]['priority_1'] for p in programs]
     priority_2 = [stats[p]['priority_2'] for p in programs]
@@ -106,15 +177,22 @@ def generate_pdf_report(
     filename: str = "report.pdf"
 ) -> str:
     font_name = register_fonts()
-
+    bold_font = f"{font_name}-Bold" if font_name != 'Helvetica' else 'Helvetica-Bold'
+    
     doc = SimpleDocTemplate(filename, pagesize=landscape(A4))
     story = []
 
     styles = getSampleStyleSheet()
+    
+    for style_name in styles.byName:
+        styles.byName[style_name].fontName = font_name
+        if hasattr(styles.byName[style_name], 'wordWrap'):
+            styles.byName[style_name].wordWrap = 'CJK'
+
     title_style = ParagraphStyle(
         'CustomTitle',
         parent=styles['Heading1'],
-        fontName=font_name if font_name == 'DejaVuSans' else 'Helvetica-Bold',
+        fontName=bold_font,
         fontSize=24,
         textColor=colors.HexColor('#007bff'),
         alignment=TA_CENTER,
@@ -124,7 +202,7 @@ def generate_pdf_report(
     heading_style = ParagraphStyle(
         'CustomHeading',
         parent=styles['Heading2'],
-        fontName=font_name if font_name == 'DejaVuSans' else 'Helvetica-Bold',
+        fontName=bold_font,
         fontSize=16,
         textColor=colors.HexColor('#333333'),
         spaceAfter=12
@@ -152,12 +230,12 @@ def generate_pdf_report(
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#007bff')),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('FONTNAME', (0, 0), (-1, 0), font_name if font_name == 'DejaVuSans' else 'Helvetica-Bold'),
+        ('FONTNAME', (0, 0), (-1, 0), bold_font),
         ('FONTSIZE', (0, 0), (-1, 0), 12),
         ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
         ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
         ('GRID', (0, 0), (-1, -1), 1, colors.black),
-        ('FONTNAME', (0, 1), (-1, -1), font_name if font_name == 'DejaVuSans' else 'Helvetica'),
+        ('FONTNAME', (0, 1), (-1, -1), font_name),
     ]))
     story.append(table)
     story.append(Spacer(1, 0.5*inch))
@@ -166,7 +244,7 @@ def generate_pdf_report(
         heading = Paragraph("История проходных баллов", heading_style)
         story.append(heading)
 
-        chart_buffer = create_chart(history_by_day)
+        chart_buffer = create_chart(history_by_day, font_name)
         chart_img = Image(chart_buffer, width=8*inch, height=4.8*inch)
         story.append(chart_img)
         story.append(PageBreak())
@@ -232,8 +310,8 @@ def generate_pdf_report(
         ('TEXTCOLOR', (0, 2), (-1, 2), colors.whitesmoke),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('ALIGN', (0, 0), (0, -1), 'LEFT'),
-        ('FONTNAME', (0, 0), (-1, 0), font_name if font_name == 'DejaVuSans' else 'Helvetica-Bold'),
-        ('FONTNAME', (0, 2), (-1, 2), font_name if font_name == 'DejaVuSans' else 'Helvetica-Bold'),
+        ('FONTNAME', (0, 0), (-1, 0), bold_font),
+        ('FONTNAME', (0, 2), (-1, 2), bold_font),
         ('FONTSIZE', (0, 0), (-1, 0), 11),
         ('FONTSIZE', (0, 1), (-1, -1), 10),
         ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
@@ -242,12 +320,12 @@ def generate_pdf_report(
         ('BACKGROUND', (0, 1), (-1, 1), colors.beige),
         ('BACKGROUND', (0, 3), (-1, -1), colors.lightgrey),
         ('GRID', (0, 0), (-1, -1), 1, colors.black),
-        ('FONTNAME', (0, 1), (-1, -1), font_name if font_name == 'DejaVuSans' else 'Helvetica'),
+        ('FONTNAME', (0, 1), (-1, -1), font_name),
     ]))
     story.append(stats_table)
     story.append(Spacer(1, 0.3*inch))
 
-    bar_chart_buffer = create_bar_chart(stats)
+    bar_chart_buffer = create_bar_chart(stats, font_name)
     bar_chart_img = Image(bar_chart_buffer, width=8*inch, height=4.8*inch)
     story.append(bar_chart_img)
     story.append(PageBreak())
@@ -276,13 +354,12 @@ def generate_pdf_report(
             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#28a745')),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
             ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('FONTNAME', (0, 0), (-1, 0), font_name if font_name == 'DejaVuSans' else 'Helvetica-Bold'),
+            ('FONTNAME', (0, 0), (-1, 0), bold_font),
             ('FONTSIZE', (0, 0), (-1, 0), 10),
             ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
             ('BACKGROUND', (0, 1), (-1, -1), colors.lightgreen),
             ('GRID', (0, 0), (-1, -1), 1, colors.black),
-            ('FONTNAME', (0, 1), (-1, -1), font_name if font_name == 'DejaVuSans' else 'Helvetica'),
-            ('FONTSIZE', (0, 1), (-1, -1), 9),
+            ('FONTNAME', (0, 1), (-1, -1), font_name),
         ]))
         story.append(admitted_table)
         story.append(Spacer(1, 0.3*inch))

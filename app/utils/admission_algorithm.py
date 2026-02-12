@@ -91,12 +91,11 @@ def distribute_seats(
 
 
 def get_statistics(db: Session) -> Dict[str, Dict]:
-    programs = ["PM", "IVT", "ITSS", "IB"]
     stats = {}
 
     results = calculate_passing_scores(db)
 
-    for program in programs:
+    for program in PROGRAM_SEATS.keys():
         applications = db.query(Application).filter(
             Application.program == program
         ).all()
@@ -157,6 +156,11 @@ def get_admitted_applicants_details(db: Session, program: str) -> List[Dict]:
 
 def save_passing_score_history(db: Session, day: str = None) -> None:
     results = calculate_passing_scores(db)
+    
+    if not day:
+        day = datetime.now().strftime("%d.%m %H:%M")
+
+    db.query(PassingScoreHistory).filter(PassingScoreHistory.day == day).delete()
 
     for program, data in results.items():
         history_entry = PassingScoreHistory(
@@ -208,7 +212,8 @@ def get_history_by_day(db: Session) -> Dict[str, List[Dict]]:
             "passing_score": entry.passing_score,
             "admitted_count": entry.admitted_count,
             "seats": entry.seats,
-            "timestamp": entry.timestamp.isoformat() if entry.timestamp else None
+            "timestamp": entry.timestamp.isoformat() if entry.timestamp else None,
+            "day": entry.day
         })
 
     return by_day

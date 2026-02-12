@@ -1,14 +1,13 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Список абитуриентов (только просмотр)</h1>
+<h1>Список абитуриентов</h1>
 
 <div class="filters">
     <a href="/applicants{% if sort_by %}?sort_by={{ sort_by }}&order={{ order }}{% endif %}" class="{% if not program %}active{% endif %}">Все</a>
-    <a href="/applicants?program=PM{% if sort_by %}&sort_by={{ sort_by }}&order={{ order }}{% endif %}" class="{% if program == 'PM' %}active{% endif %}">ПМ</a>
-    <a href="/applicants?program=IVT{% if sort_by %}&sort_by={{ sort_by }}&order={{ order }}{% endif %}" class="{% if program == 'IVT' %}active{% endif %}">ИВТ</a>
-    <a href="/applicants?program=ITSS{% if sort_by %}&sort_by={{ sort_by }}&order={{ order }}{% endif %}" class="{% if program == 'ITSS' %}active{% endif %}">ИТСС</a>
-    <a href="/applicants?program=IB{% if sort_by %}&sort_by={{ sort_by }}&order={{ order }}{% endif %}" class="{% if program == 'IB' %}active{% endif %}">ИБ</a>
+    {% for prog_code in programs %}
+    <a href="/applicants?program={{ prog_code }}{% if sort_by %}&sort_by={{ sort_by }}&order={{ order }}{% endif %}" class="{% if program == prog_code %}active{% endif %}">{{ prog_code }}</a>
+    {% endfor %}
 </div>
 
 <div class="table-info">

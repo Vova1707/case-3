@@ -47,7 +47,22 @@
     </div>
 </div>
 
-<h2>Статистика по приоритетам</h2>
+{% if history and history|length >= 1 %}
+    <div class="history-section" style="margin-top: 40px; border: 2px solid #007bff; padding: 20px;">
+        <h2 style="color: #007bff; border-bottom: 2px solid #007bff; padding-bottom: 10px;">Динамика проходных баллов</h2>
+        <div style="margin-bottom: 15px;">
+            <strong>Сохраненные дни:</strong> 
+            {% for day in history.keys()|sort %}
+                <span class="badge badge-info" style="margin-right: 5px; background-color: #17a2b8; color: white; padding: 5px 10px; border-radius: 4px;">{{ day }}</span>
+            {% endfor %}
+        </div>
+        <div style="height: 400px; position: relative;">
+            <canvas id="historyChart"></canvas>
+        </div>
+    </div>
+{% endif %}
+
+    <h2>Статистика по приоритетам</h2>
 <div class="stats-table-container">
     <table class="stats-table">
         <thead>
@@ -83,14 +98,6 @@
     </table>
 </div>
 
-<h2>История проходных баллов</h2>
-{% if history %}
-<div class="history-section">
-    <canvas id="historyChart" width="800" height="400"></canvas>
-</div>
-{% else %}
-<p>История пока не сохранена. Нажмите кнопку выше для сохранения текущих данных.</p>
-{% endif %}
 
 <style>
     .dashboard-controls {
@@ -422,9 +429,9 @@
 
                         programHistory.forEach(record => {
                             html += `<tr>
-                                <td>${record.date || 'N/A'}</td>
+                                <td>${record.timestamp ? new Date(record.timestamp).toLocaleString() : 'N/A'}</td>
                                 <td>${record.day || 'N/A'}</td>
-                                <td><strong>${record.passing_score}</strong></td>
+                                <td><strong>${record.passing_score !== null ? record.passing_score : 'НЕДОБОР'}</strong></td>
                                 <td>${record.admitted_count}</td>
                             </tr>`;
                         });
@@ -433,7 +440,9 @@
                     }
                 });
             } else {
-                html += '<p>История пока пуста. Сохраните данные, используя кнопку "Сохранить текущие данные в историю".</p>';
+                html += '<p>История пока пуста. Данные в базе не найдены.</p>';
+                html += '<p>Убедитесь, что вы загрузили данные на главной странице и нажали "Сохранить текущие данные в историю".</p>';
+                html += `<p><small>Debug: data.history is ${JSON.stringify(data.history)}</small></p>`;
             }
 
             content.innerHTML = html;
@@ -449,61 +458,110 @@
     {% if history %}
     const historyData = {{ history|tojson }};
     const programs = ['PM', 'IVT', 'ITSS', 'IB'];
-    const days = Object.keys(historyData).sort();
+    
+    // Функция для парсинга даты из формата DD.MM HH:mm или DD.MM
+    function parseDay(dayStr) {
+        const parts = dayStr.split(' ');
+        const dateParts = parts[0].split('.');
+        const day = parseInt(dateParts[0]);
+        const month = parseInt(dateParts[1]) - 1;
+        
+        let hours = 0;
+        let minutes = 0;
+        if (parts[1]) {
+            const timeParts = parts[1].split(':');
+            hours = parseInt(timeParts[0]);
+            minutes = parseInt(timeParts[1]);
+        }
+        
+        // Используем текущий год
+        return new Date(new Date().getFullYear(), month, day, hours, minutes);
+    }
+
+    // Сортируем ключи (дни) хронологически
+    const days = Object.keys(historyData).sort((a, b) => {
+        try {
+            return parseDay(a) - parseDay(b);
+        } catch (e) {
+            return 0;
+        }
+    });
+    
+    console.log("Sorted Days:", days);
 
     const datasets = programs.map((program, index) => {
         const colors = ['#007bff', '#28a745', '#ffc107', '#dc3545'];
         return {
             label: program,
             data: days.map(day => {
-                const entry = historyData[day].find(e => e.program === program);
-                return entry ? entry.passing_score : null;
+                const dayEntries = historyData[day];
+                if (!dayEntries) return null;
+                const entry = dayEntries.find(e => e.program === program);
+                if (!entry) return null;
+                
+                // Если НЕДОБОР, возвращаем 0 для графика, чтобы точка отобразилась на нижней оси
+                if (entry.passing_score === null || entry.passing_score === "НЕДОБОР") {
+                    return 0;
+                }
+                
+                return typeof entry.passing_score === 'number' ? entry.passing_score : 0;
             }),
             borderColor: colors[index],
             backgroundColor: colors[index] + '33',
-            tension: 0.4
+            tension: 0.1, // Уменьшил сглаживание для более четких линий
+            spanGaps: true,
+            pointRadius: 6,
+            pointHoverRadius: 10,
+            borderWidth: 3
         };
     });
 
-    const ctx = document.getElementById('historyChart').getContext('2d');
-    const chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: days,
-            datasets: datasets
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            plugins: {
-                title: {
-                    display: true,
-                    text: 'Динамика проходных баллов',
-                    font: {
-                        size: 18
-                    }
-                },
-                legend: {
-                    position: 'top',
-                }
+    const chartCanvas = document.getElementById('historyChart');
+    if (chartCanvas) {
+        const ctx = chartCanvas.getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: days,
+                datasets: datasets
             },
-            scales: {
-                y: {
-                    beginAtZero: false,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false, // Изменил на false для лучшего контроля высоты
+                plugins: {
                     title: {
                         display: true,
-                        text: 'Проходной балл'
-                    }
+                        text: 'Динамика проходных баллов',
+                        font: { size: 18 }
+                    },
+                    legend: { position: 'top' }
                 },
-                x: {
-                    title: {
-                        display: true,
-                        text: 'День'
+                scales: {
+                    y: {
+                        beginAtZero: true, // Изменил на true, чтобы видеть точки с НЕДОБОРОМ (0)
+                        title: { display: true, text: 'Проходной балл' },
+                        suggestedMin: 0,
+                        suggestedMax: 310,
+                        ticks: {
+                            stepSize: 20,
+                            callback: function(value) {
+                                if (value === 0) return 'НЕДОБОР';
+                                return value;
+                            }
+                        }
+                    },
+                    x: {
+                        title: { display: true, text: 'День и время сохранения' },
+                        ticks: {
+                            autoSkip: false,
+                            maxRotation: 45,
+                            minRotation: 45
+                        }
                     }
                 }
             }
-        }
-    });
+        });
+    }
     {% endif %}
 </script>
 {% endblock %}

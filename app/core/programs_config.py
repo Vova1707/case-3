@@ -19,9 +19,6 @@ def load_programs_config() -> Dict[str, int]:
 
         return program_seats
 
-    except FileNotFoundError:
-        return {"PM": 40, "IVT": 50, "ITSS": 30, "IB": 20}
-
     except Exception:
         return {"PM": 40, "IVT": 50, "ITSS": 30, "IB": 20}
 

@@ -8,8 +8,9 @@ def load_csv_to_db(db: Session, file_path: str, program_name: str):
     start_time = time.time()
     df = pd.read_csv(file_path)
 
-    existing_applicants = {a.id: a for a in db.query(Applicant).all()}
-    csv_ids = set(df["ID"].tolist())
+    csv_ids = [int(x) for x in df["ID"].unique()]
+    existing_applicants = {a.id: a for a in db.query(Applicant).filter(Applicant.id.in_(csv_ids)).all()}
+    existing_apps = {a.applicant_id: a for a in db.query(Application).filter(Application.applicant_id.in_(csv_ids), Application.program == program_name).all()}
 
     for _, row in df.iterrows():
         applicant_id = int(row["ID"])
@@ -22,7 +23,7 @@ def load_csv_to_db(db: Session, file_path: str, program_name: str):
             applicant.achievement = int(row["Achievement"])
             applicant.total = int(row["Total"])
 
-            app = db.query(Application).filter_by(applicant_id=applicant_id, program=program_name).first()
+            app = existing_apps.get(applicant_id)
             if app:
                 app.priority = int(row["Priority"])
             else:
@@ -45,6 +46,13 @@ def load_csv_to_db(db: Session, file_path: str, program_name: str):
             db.add(new_app)
 
     db.commit()
+    
+    from app.utils.admission_algorithm import save_passing_score_history
+    try:
+        save_passing_score_history(db, day)
+    except Exception as e:
+        print(f"Ошибка при автоматическом сохранении истории: {e}")
+
     end_time = time.time()
     print(f"Загрузка {file_path} завершена за {end_time - start_time:.2f} сек.")
 
@@ -114,10 +122,10 @@ def sync_all_csvs(db: Session, day: str):
         applicant_id = int(applicant_id)
         csv_programs = set([str(x) for x in group["ProgramName"].unique()])
 
-        for (aid, prog), app_obj in list(app_map.items()):
-            if aid == applicant_id and prog not in csv_programs:
-                db.delete(app_obj)
-                del app_map[(aid, prog)]
+        for prog in programs:
+            if (applicant_id, prog) in app_map and prog not in csv_programs:
+                db.delete(app_map[(applicant_id, prog)])
+                del app_map[(applicant_id, prog)]
 
         for _, row in group.iterrows():
             prog_name = str(row["ProgramName"])
@@ -136,6 +144,13 @@ def sync_all_csvs(db: Session, day: str):
         db.add_all(new_apps_list)
 
     db.commit()
+
+    from app.utils.admission_algorithm import save_passing_score_history
+    try:
+        save_passing_score_history(db, day)
+    except Exception as e:
+        print(f"Ошибка при автоматическом сохранении истории: {e}")
+
     end_time = time.time()
     print(f"Синхронизация за {day} завершена за {end_time - start_time:.2f} сек.")
     return end_time - start_time

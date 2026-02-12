@@ -2,12 +2,8 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.endpoints import pages
-
 from app.db.base import Base
 from app.db.session import engine
-
-from sqladmin import Admin
-from app.admin.views import ApplicantAdmin, ApplicationAdmin
 from app.core.config import settings
 
 
@@ -23,14 +19,6 @@ logging.basicConfig(
     format="%(asctime)s - %(levelname)s - %(message)s",
     stream=sys.stdout
 )
-
-admin = Admin(
-    app,
-    engine,
-    title="Админка"
-)
-admin.add_view(ApplicantAdmin)
-admin.add_view(ApplicationAdmin)
 
 app.include_router(pages.router)
 
