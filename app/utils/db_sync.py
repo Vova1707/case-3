@@ -4,59 +4,6 @@ from app.db.models import Applicant, Application
 import time
 
 
-def load_csv_to_db(db: Session, file_path: str, program_name: str):
-    start_time = time.time()
-    df = pd.read_csv(file_path)
-
-    csv_ids = [int(x) for x in df["ID"].unique()]
-    existing_applicants = {a.id: a for a in db.query(Applicant).filter(Applicant.id.in_(csv_ids)).all()}
-    existing_apps = {a.applicant_id: a for a in db.query(Application).filter(Application.applicant_id.in_(csv_ids), Application.program == program_name).all()}
-
-    for _, row in df.iterrows():
-        applicant_id = int(row["ID"])
-        if applicant_id in existing_applicants:
-            applicant = existing_applicants[applicant_id]
-            applicant.consent = bool(row["Consent"])
-            applicant.physics = int(row["Physics"])
-            applicant.russian = int(row["Russian"])
-            applicant.math = int(row["Math"])
-            applicant.achievement = int(row["Achievement"])
-            applicant.total = int(row["Total"])
-
-            app = existing_apps.get(applicant_id)
-            if app:
-                app.priority = int(row["Priority"])
-            else:
-                new_app = Application(applicant_id=applicant_id, program=program_name, priority=int(row["Priority"]))
-                db.add(new_app)
-        else:
-            new_applicant = Applicant(
-                id=applicant_id,
-                consent=bool(row["Consent"]),
-                physics=int(row["Physics"]),
-                russian=int(row["Russian"]),
-                math=int(row["Math"]),
-                achievement=int(row["Achievement"]),
-                total=int(row["Total"])
-            )
-            db.add(new_applicant)
-            db.flush()
-
-            new_app = Application(applicant_id=applicant_id, program=program_name, priority=int(row["Priority"]))
-            db.add(new_app)
-
-    db.commit()
-    
-    from app.utils.admission_algorithm import save_passing_score_history
-    try:
-        save_passing_score_history(db, day)
-    except Exception as e:
-        print(f"Ошибка при автоматическом сохранении истории: {e}")
-
-    end_time = time.time()
-    print(f"Загрузка {file_path} завершена за {end_time - start_time:.2f} сек.")
-
-
 def sync_all_csvs(db: Session, day: str):
     start_time = time.time()
     programs = ["PM", "IVT", "ITSS", "IB"]

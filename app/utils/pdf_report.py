@@ -86,87 +86,98 @@ def register_fonts():
 
 
 def setup_matplotlib_fonts(font_name='sans-serif'):
-    if plt.rcParams['font.sans-serif'] and plt.rcParams['font.sans-serif'][0] == font_name:
-        return
-        
-    plt.rcParams['font.family'] = 'sans-serif'
-    if font_name and font_name != 'Helvetica' and font_name != 'sans-serif':
-        plt.rcParams['font.sans-serif'] = [font_name, 'Arial', 'Verdana', 'DejaVu Sans', 'sans-serif']
-    else:
-        plt.rcParams['font.sans-serif'] = ['Arial', 'Verdana', 'DejaVu Sans', 'sans-serif']
-    plt.rcParams['axes.unicode_minus'] = False
+    try:
+        if plt.rcParams['font.sans-serif'] and plt.rcParams['font.sans-serif'][0] == font_name:
+            return
+            
+        plt.rcParams['font.family'] = 'sans-serif'
+        if font_name and font_name != 'Helvetica' and font_name != 'sans-serif':
+            plt.rcParams['font.sans-serif'] = [font_name, 'Arial', 'Verdana', 'DejaVu Sans', 'sans-serif']
+        else:
+            plt.rcParams['font.sans-serif'] = ['Arial', 'Verdana', 'DejaVu Sans', 'sans-serif']
+        plt.rcParams['axes.unicode_minus'] = False
+    except Exception:
+        pass
 
 
 def create_chart(history_by_day: Dict[str, List[Dict]], font_name: str = 'sans-serif') -> io.BytesIO:
-    setup_matplotlib_fonts(font_name)
-    programs = ['PM', 'IVT', 'ITSS', 'IB']
-    days = sorted(history_by_day.keys())
-    
-    plt.figure(figsize=(10, 6))
+    try:
+        setup_matplotlib_fonts(font_name)
+        programs = ['PM', 'IVT', 'ITSS', 'IB']
+        days = sorted(history_by_day.keys())
+        
+        plt.figure(figsize=(10, 6))
 
-    colors_map = {'PM': '#007bff', 'IVT': '#28a745', 'ITSS': '#ffc107', 'IB': '#dc3545'}
+        colors_map = {'PM': '#007bff', 'IVT': '#28a745', 'ITSS': '#ffc107', 'IB': '#dc3545'}
 
-    for program in programs:
-        scores = []
-        for day in days:
-            entries = history_by_day[day]
-            entry = next((e for e in entries if e['program'] == program), None)
-            if entry and entry['passing_score'] is not None:
-                scores.append(entry['passing_score'])
-            else:
-                scores.append(None)
+        for program in programs:
+            scores = []
+            for day in days:
+                entries = history_by_day[day]
+                entry = next((e for e in entries if e['program'] == program), None)
+                if entry and entry['passing_score'] is not None:
+                    scores.append(entry['passing_score'])
+                else:
+                    scores.append(None)
 
-        valid_days = [days[i] for i in range(len(days)) if scores[i] is not None]
-        valid_scores = [s for s in scores if s is not None]
+            valid_days = [days[i] for i in range(len(days)) if scores[i] is not None]
+            valid_scores = [s for s in scores if s is not None]
 
-        if valid_scores:
-            plt.plot(valid_days, valid_scores, marker='o', label=program, color=colors_map.get(program, '#000000'))
+            if valid_scores:
+                plt.plot(valid_days, valid_scores, marker='o', label=program, color=colors_map.get(program, '#000000'))
 
-    plt.xlabel('День', fontsize=12)
-    plt.ylabel('Проходной балл', fontsize=12)
-    plt.title('Динамика проходных баллов', fontsize=14, fontweight='bold')
-    plt.legend()
-    plt.grid(True, alpha=0.3)
-    plt.tight_layout()
+        plt.xlabel('День', fontsize=12)
+        plt.ylabel('Проходной балл', fontsize=12)
+        plt.title('Динамика проходных баллов', fontsize=14, fontweight='bold')
+        plt.legend()
+        plt.grid(True, alpha=0.3)
+        plt.tight_layout()
 
-    img_buffer = io.BytesIO()
-    plt.savefig(img_buffer, format='png', dpi=150)
-    img_buffer.seek(0)
-    plt.close()
+        img_buffer = io.BytesIO()
+        plt.savefig(img_buffer, format='png', dpi=150)
+        img_buffer.seek(0)
+        plt.close()
 
-    return img_buffer
+        return img_buffer
+    except Exception as e:
+        print(f"Error creating chart: {e}")
+        return None
 
 
 def create_bar_chart(stats: Dict[str, Dict], font_name: str = 'sans-serif') -> io.BytesIO:
-    setup_matplotlib_fonts(font_name)
-    programs = list(stats.keys())
-    priority_1 = [stats[p]['priority_1'] for p in programs]
-    priority_2 = [stats[p]['priority_2'] for p in programs]
-    priority_3 = [stats[p]['priority_3'] for p in programs]
-    priority_4 = [stats[p]['priority_4'] for p in programs]
+    try:
+        setup_matplotlib_fonts(font_name)
+        programs = list(stats.keys())
+        priority_1 = [stats[p]['priority_1'] for p in programs]
+        priority_2 = [stats[p]['priority_2'] for p in programs]
+        priority_3 = [stats[p]['priority_3'] for p in programs]
+        priority_4 = [stats[p]['priority_4'] for p in programs]
 
-    x = range(len(programs))
-    width = 0.2
+        x = range(len(programs))
+        width = 0.2
 
-    plt.figure(figsize=(10, 6))
-    plt.bar([i - 1.5*width for i in x], priority_1, width, label='Приоритет 1', color='#007bff')
-    plt.bar([i - 0.5*width for i in x], priority_2, width, label='Приоритет 2', color='#28a745')
-    plt.bar([i + 0.5*width for i in x], priority_3, width, label='Приоритет 3', color='#ffc107')
-    plt.bar([i + 1.5*width for i in x], priority_4, width, label='Приоритет 4', color='#dc3545')
+        plt.figure(figsize=(10, 6))
+        plt.bar([i - 1.5*width for i in x], priority_1, width, label='Приоритет 1', color='#007bff')
+        plt.bar([i - 0.5*width for i in x], priority_2, width, label='Приоритет 2', color='#28a745')
+        plt.bar([i + 0.5*width for i in x], priority_3, width, label='Приоритет 3', color='#ffc107')
+        plt.bar([i + 1.5*width for i in x], priority_4, width, label='Приоритет 4', color='#dc3545')
 
-    plt.xlabel('Программа', fontsize=12)
-    plt.ylabel('Количество заявлений', fontsize=12)
-    plt.title('Статистика по приоритетам', fontsize=14, fontweight='bold')
-    plt.xticks(x, programs)
-    plt.legend()
-    plt.tight_layout()
+        plt.xlabel('Программа', fontsize=12)
+        plt.ylabel('Количество заявлений', fontsize=12)
+        plt.title('Статистика по приоритетам', fontsize=14, fontweight='bold')
+        plt.xticks(x, programs)
+        plt.legend()
+        plt.tight_layout()
 
-    img_buffer = io.BytesIO()
-    plt.savefig(img_buffer, format='png', dpi=150)
-    img_buffer.seek(0)
-    plt.close()
+        img_buffer = io.BytesIO()
+        plt.savefig(img_buffer, format='png', dpi=150)
+        img_buffer.seek(0)
+        plt.close()
 
-    return img_buffer
+        return img_buffer
+    except Exception as e:
+        print(f"Error creating bar chart: {e}")
+        return None
 
 
 def generate_pdf_report(

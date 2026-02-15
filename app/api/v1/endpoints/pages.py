@@ -16,6 +16,7 @@ from app.utils.admission_algorithm import (
 from app.core.programs_config import PROGRAM_SEATS
 from app.utils.pdf_report import generate_pdf_report
 import os
+import traceback
 from datetime import datetime
 
 router = APIRouter()
@@ -201,9 +202,15 @@ async def generate_report(db: Session = Depends(get_db)):
             admitted_details[program] = get_admitted_applicants_details(db, program)
 
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = f"reports/admission_report_{timestamp}.pdf"
-
-        os.makedirs("reports", exist_ok=True)
+        
+        # Use absolute path for reliability
+        current_file = os.path.abspath(__file__)
+        # app/api/v1/endpoints/pages.py -> app/api/v1/endpoints -> app/api/v1 -> app/api -> app -> root
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(current_file)))))
+        reports_dir = os.path.join(base_dir, "reports")
+        os.makedirs(reports_dir, exist_ok=True)
+        
+        filename = os.path.join(reports_dir, f"admission_report_{timestamp}.pdf")
 
         pdf_path = generate_pdf_report(
             results=results,
@@ -219,7 +226,8 @@ async def generate_report(db: Session = Depends(get_db)):
             filename=f"admission_report_{timestamp}.pdf"
         )
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        traceback.print_exc()
+        return {"status": "error", "message": f"Ошибка при генерации отчета: {str(e)}"}
 
 
 @router.get("/dashboard")
